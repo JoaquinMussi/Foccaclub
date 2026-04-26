@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOCCA CLUB — Pedidos Artesanales</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+
+<!-- ============================================================
+     FOCCA CLUB — index.html
+     
+     CONFIGURACIÓN RÁPIDA (buscá los comentarios TODO):
+     
+     1. TODO: NOTION_WEBHOOK    → URL de tu webhook de Make/n8n
+     2. TODO: EMAILJS_*         → Tus claves de EmailJS
+     3. TODO: CALLMEBOT_*       → Tu número y clave de WhatsApp
+     4. TODO: PRODUCTOS         → Editá nombres, precios y descripciones
+     ============================================================ -->
+
+<style>
+  :root {
+    --verde-profundo: #2D4A2D;
+    --verde-ingles:   #3A5C3A;
+    --verde-medio:    #5C7A4E;
+    --verde-claro:    #A8C5A0;
+    --verde-palido:   #D4E8CE;
+    --verde-menta:    #E8F3E4;
+    --crema:          #F5F0E8;
+    --crema-oscuro:   #E8DFD0;
+    --dorado:         #C9A84C;
+    --texto-oscuro:   #1A2E1A;
+    --texto-medio:    #3A4E3A;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Jost', sans-serif;
+    background: var(--crema);
+    color: var(--texto-oscuro);
+    min-height: 100vh;
+  }
+
+  .site-header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--verde-profundo);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 100;
+    box-shadow: 0 2px 20px rgba(45,74,45,0.35);
+  }
+
+  .logo { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--verde-palido); letter-spacing: 4px; }
+  .logo em { color: var(--dorado); font-style: italic; }
+
+  .steps-nav { display: flex; gap: 6px; align-items: center; }
+
+  .step-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(168,197,160,0.3);
+    transition: all 0.35s ease;
+  }
+  .step-dot.active { background: var(--dorado); width: 26px; border-radius: 4px; }
+  .step-dot.done   { background: var(--verde-claro); }
+
+  .page { display: none; min-height: 100vh; padding-top: 60px; }
+  .page.active { display: block; }
+
+  /* REGISTRO */
+  #page-registro {
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(155deg, var(--verde-profundo) 0%, var(--verde-ingles) 50%, #4a7a3a 100%);
+    padding-top: 60px;
+  }
+
+  .registro-card {
+    background: var(--crema);
+    border-radius: 28px;
+    padding: 52px 46px;
+    width: 100%; max-width: 460px; margin: 24px;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.3);
+    position: relative; overflow: hidden;
+  }
+
+  .registro-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+    background: linear-gradient(90deg, var(--verde-profundo), var(--dorado), var(--verde-claro));
+  }
+
+  .registro-card::after {
+    content: '✦'; position: absolute; bottom: -30px; right: -20px;
+    font-size: 140px; color: rgba(168,197,160,0.08); line-height: 1; pointer-events: none;
+  }
+
+  .registro-header { text-align: center; margin-bottom: 36px; }
+
+  .registro-logo {
+    display: block; font-family: 'Playfair Display', serif;
+    font-size: 34px; color: var(--verde-profundo); letter-spacing: 5px; margin-bottom: 6px;
+  }
+  .registro-logo em { color: var(--dorado); }
+
+  .registro-sub { font-size: 11px; color: var(--verde-medio); letter-spacing: 3px; text-transform: uppercase; font-weight: 500; }
+
+  .campo { margin-bottom: 18px; }
+
+  .campo label { display: block; font-size: 11px; font-weight: 500; color: var(--verde-ingles); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 7px; }
+
+  .campo input {
+    width: 100%; padding: 13px 17px;
+    border: 1.5px solid var(--verde-palido); border-radius: 12px;
+    background: white; font-family: 'Jost', sans-serif; font-size: 15px; color: var(--texto-oscuro);
+    transition: all 0.25s; outline: none;
+  }
+
+  .campo input:focus { border-color: var(--verde-ingles); box-shadow: 0 0 0 3px rgba(58,92,58,0.1); }
+
+  .campos-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .btn-primary {
+    width: 100%; padding: 16px;
+    background: var(--verde-profundo); color: var(--verde-palido);
+    border: none; border-radius: 12px;
+    font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 500;
+    letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: all 0.25s; margin-top: 8px;
+  }
+
+  .btn-primary:hover { background: var(--verde-ingles); transform: translateY(-2px); box-shadow: 0 10px 28px rgba(45,74,45,0.3); }
+
+  .reg-error { color: #c0392b; font-size: 12px; margin-top: 10px; text-align: center; display: none; }
+
+  /* MENÚ */
+  #page-menu { background: var(--crema); }
+
+  .menu-hero { background: var(--verde-profundo); padding: 44px 32px 36px; text-align: center; position: relative; }
+
+  .menu-hero::after {
+    content: ''; position: absolute; bottom: -22px; left: -5%; right: -5%;
+    height: 44px; background: var(--crema); border-radius: 50%;
+  }
+
+  .saludo-hero { font-size: 12px; color: var(--verde-claro); letter-spacing: 2.5px; text-transform: uppercase; margin-bottom: 10px; font-weight: 300; }
+  .menu-titulo { font-family: 'Playfair Display', serif; font-size: 38px; color: var(--crema); margin-bottom: 6px; }
+  .menu-subtitulo { font-size: 13px; color: var(--verde-claro); letter-spacing: 1px; font-weight: 300; }
+
+  .categoria-tabs { display: flex; padding: 40px 28px 0; border-bottom: 1.5px solid var(--verde-palido); overflow-x: auto; }
+
+  .tab {
+    padding: 11px 26px; font-family: 'Jost', sans-serif; font-size: 12px; font-weight: 500;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--verde-medio);
+    border: none; background: transparent; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1.5px; transition: all 0.25s; white-space: nowrap;
+  }
+
+  .tab.active { color: var(--verde-profundo); border-bottom-color: var(--dorado); }
+
+  .productos-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px; padding: 36px 28px 120px; max-width: 1200px; margin: 0 auto;
+  }
+
+  .producto-card {
+    background: white; border-radius: 20px; overflow: hidden;
+    transition: all 0.3s ease; border: 1px solid var(--verde-palido);
+  }
+
+  .producto-card:hover { transform: translateY(-5px); box-shadow: 0 20px 48px rgba(45,74,45,0.13); border-color: var(--verde-claro); }
+
+  .producto-img {
+    height: 190px; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+  }
+
+  .producto-img img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+
+  .ph-emoji { font-size: 44px; position: relative; z-index: 1; }
+  .ph-text  { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; position: relative; z-index: 1; }
+
+  .precio-badge {
+    position: absolute; bottom: 12px; right: 12px;
+    background: var(--verde-profundo); color: var(--dorado);
+    font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700;
+    padding: 5px 14px; border-radius: 30px; z-index: 2;
+  }
+
+  .producto-info { padding: 20px; }
+  .producto-nombre { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--texto-oscuro); margin-bottom: 6px; }
+  .producto-desc { font-size: 13px; color: var(--verde-medio); line-height: 1.65; margin-bottom: 18px; }
+
+  .producto-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  .cantidad-control { display: flex; align-items: center; border: 1.5px solid var(--verde-palido); border-radius: 10px; overflow: hidden; }
+
+  .qty-btn {
+    width: 36px; height: 36px; background: var(--verde-menta); border: none;
+    color: var(--verde-profundo); font-size: 20px; cursor: pointer; transition: background 0.2s;
+    display: flex; align-items: center; justify-content: center; font-weight: 300;
+  }
+
+  .qty-btn:hover { background: var(--verde-palido); }
+
+  .qty-num {
+    width: 40px; text-align: center; font-size: 15px; font-weight: 500;
+    color: var(--texto-oscuro); background: white; height: 36px; line-height: 36px;
+    border-left: 1px solid var(--verde-palido); border-right: 1px solid var(--verde-palido);
+  }
+
+  .btn-agregar {
+    padding: 9px 18px; background: var(--verde-profundo); color: white;
+    border: none; border-radius: 10px; font-family: 'Jost', sans-serif;
+    font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+  }
+
+  .btn-agregar:hover { background: var(--verde-ingles); }
+  .btn-agregar.agregado { background: var(--dorado); color: var(--texto-oscuro); }
+
+  .carrito-fab {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--verde-profundo); color: var(--crema);
+    border: none; border-radius: 50px; padding: 15px 24px;
+    font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 500;
+    cursor: pointer; display: none; align-items: center; gap: 10px;
+    box-shadow: 0 8px 36px rgba(45,74,45,0.45); transition: all 0.3s; z-index: 90;
+  }
+
+  .carrito-fab:hover { background: var(--dorado); color: var(--texto-oscuro); transform: scale(1.04); }
+  .carrito-fab.show { display: flex; }
+
+  .carrito-count {
+    background: var(--dorado); color: var(--texto-oscuro); border-radius: 50%;
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+
+  /* PEDIDO */
+  #page-pedido { background: var(--crema); padding-bottom: 60px; }
+
+  .pedido-container { max-width: 680px; margin: 0 auto; padding: 40px 24px 60px; }
+
+  .pedido-titulo { font-family: 'Playfair Display', serif; font-size: 34px; color: var(--verde-profundo); text-align: center; margin-bottom: 6px; }
+  .pedido-sub { text-align: center; font-size: 13px; color: var(--verde-medio); margin-bottom: 36px; }
+
+  .resumen-carrito { background: white; border-radius: 20px; padding: 24px; margin-bottom: 20px; border: 1px solid var(--verde-palido); }
+  .resumen-label { font-size: 11px; font-weight: 500; color: var(--verde-medio); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 14px; }
+
+  .resumen-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--verde-menta); font-size: 14px; color: var(--texto-medio); }
+  .resumen-item:last-of-type { border-bottom: none; }
+
+  .resumen-total { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; margin-top: 8px; border-top: 2px solid var(--verde-palido); font-weight: 500; font-size: 19px; }
+  .resumen-total-precio { color: var(--verde-profundo); }
+
+  .seccion-pedido { background: white; border-radius: 20px; padding: 26px; margin-bottom: 16px; border: 1px solid var(--verde-palido); }
+
+  .seccion-pedido h3 { font-family: 'Playfair Display', serif; font-size: 19px; color: var(--verde-profundo); margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--verde-menta); }
+
+  .campo-pedido { margin-bottom: 16px; }
+
+  .campo-pedido label { display: block; font-size: 11px; font-weight: 500; color: var(--verde-ingles); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 7px; }
+
+  .campo-pedido input,
+  .campo-pedido select,
+  .campo-pedido textarea {
+    width: 100%; padding: 12px 15px;
+    border: 1.5px solid var(--verde-palido); border-radius: 10px;
+    font-family: 'Jost', sans-serif; font-size: 14px; color: var(--texto-oscuro);
+    background: white; outline: none; transition: border-color 0.2s;
+    appearance: none; -webkit-appearance: none;
+  }
+
+  .campo-pedido input:focus,
+  .campo-pedido select:focus,
+  .campo-pedido textarea:focus { border-color: var(--verde-ingles); }
+
+  .campo-pedido textarea { resize: none; height: 80px; }
+
+  .opciones-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .opcion-card { border: 2px solid var(--verde-palido); border-radius: 14px; padding: 18px 14px; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .opcion-card:hover { border-color: var(--verde-claro); background: var(--verde-menta); }
+  .opcion-card.seleccionada { border-color: var(--verde-profundo); background: var(--verde-menta); }
+
+  .opcion-icono { font-size: 26px; margin-bottom: 7px; }
+  .opcion-nombre { font-size: 13px; font-weight: 500; color: var(--texto-oscuro); }
+  .opcion-desc { font-size: 11px; color: var(--verde-medio); margin-top: 3px; }
+
+  .pagos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+  .pago-card { border: 2px solid var(--verde-palido); border-radius: 12px; padding: 14px 8px; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .pago-card:hover { border-color: var(--verde-claro); }
+  .pago-card.seleccionada { border-color: var(--verde-profundo); background: var(--verde-menta); }
+  .pago-icon { font-size: 22px; }
+  .pago-nombre { font-size: 11px; font-weight: 500; color: var(--texto-oscuro); margin-top: 5px; }
+
+  #campo-direccion { display: none; margin-top: 14px; }
+
+  .btn-confirmar {
+    width: 100%; padding: 18px;
+    background: var(--verde-profundo); color: var(--crema);
+    border: none; border-radius: 14px;
+    font-family: 'Jost', sans-serif; font-size: 15px; font-weight: 500;
+    letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: all 0.3s;
+    margin-top: 10px; box-shadow: 0 8px 28px rgba(45,74,45,0.28);
+  }
+
+  .btn-confirmar:hover { background: var(--verde-ingles); transform: translateY(-2px); box-shadow: 0 14px 36px rgba(45,74,45,0.38); }
+  .btn-confirmar:disabled { background: var(--verde-claro); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* CONFIRMACIÓN */
+  #page-confirmacion {
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(155deg, var(--verde-profundo), var(--verde-ingles));
+    padding-top: 60px;
+  }
+
+  .conf-card {
+    background: var(--crema); border-radius: 28px; padding: 52px 44px;
+    text-align: center; max-width: 480px; width: 100%; margin: 24px;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.3);
+  }
+
+  .check-circle {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: var(--verde-menta); border: 2px solid var(--verde-claro);
+    margin: 0 auto 24px; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; color: var(--verde-profundo);
+  }
+
+  .conf-titulo { font-family: 'Playfair Display', serif; font-size: 30px; color: var(--verde-profundo); margin-bottom: 10px; }
+  .conf-numero { font-size: 12px; color: var(--verde-medio); letter-spacing: 2px; margin-bottom: 10px; text-transform: uppercase; }
+  .conf-desc { font-size: 14px; color: var(--verde-medio); line-height: 1.7; margin-bottom: 28px; }
+
+  .conf-detalle { background: var(--verde-menta); border-radius: 16px; padding: 18px 20px; margin-bottom: 24px; text-align: left; }
+
+  .conf-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; color: var(--texto-medio); }
+  .conf-row strong { color: var(--texto-oscuro); }
+  .conf-divider { border: none; border-top: 1px solid var(--verde-palido); margin: 8px 0; }
+
+  .btn-nuevo {
+    width: 100%; padding: 14px; background: transparent;
+    color: var(--verde-ingles); border: 2px solid var(--verde-claro); border-radius: 12px;
+    font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; text-transform: uppercase; letter-spacing: 2px;
+  }
+
+  .btn-nuevo:hover { background: var(--verde-menta); border-color: var(--verde-ingles); }
+
+  /* LOADING */
+  .loading-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(45,74,45,0.75); z-index: 200;
+    align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+
+  .spinner {
+    width: 44px; height: 44px;
+    border: 3px solid rgba(255,255,255,0.2); border-top-color: var(--dorado);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { color: var(--crema); font-size: 14px; letter-spacing: 1px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 80px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--verde-profundo); color: var(--crema);
+    padding: 12px 24px; border-radius: 30px; font-size: 13px;
+    opacity: 0; transition: all 0.3s; z-index: 150; white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px) {
+    .campos-row { grid-template-columns: 1fr; }
+    .registro-card { padding: 40px 28px; margin: 16px; }
+    .conf-card { padding: 40px 28px; margin: 16px; }
+    .productos-grid { grid-template-columns: 1fr; padding: 28px 16px 100px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <p class="loading-text">Enviando tu pedido...</p>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<header class="site-header">
+  <div class="logo">FOCCA <em>CLUB</em></div>
+  <div class="steps-nav">
+    <div class="step-dot active" id="dot0"></div>
+    <div class="step-dot" id="dot1"></div>
+    <div class="step-dot" id="dot2"></div>
+    <div class="step-dot" id="dot3"></div>
+  </div>
+</header>
+
+<!-- PÁGINA 1: REGISTRO -->
+<div class="page active" id="page-registro">
+  <div class="registro-card">
+    <div class="registro-header">
+      <span class="registro-logo">FOCCA <em>CLUB</em></span>
+      <span class="registro-sub">Pedidos artesanales · Junín</span>
+    </div>
+    <div class="campos-row">
+      <div class="campo">
+        <label>Nombre</label>
+        <input type="text" id="reg-nombre" placeholder="María" autocomplete="given-name" />
+      </div>
+      <div class="campo">
+        <label>Apellido</label>
+        <input type="text" id="reg-apellido" placeholder="García" autocomplete="family-name" />
+      </div>
+    </div>
+    <div class="campo">
+      <label>Email</label>
+      <input type="email" id="reg-email" placeholder="tu@email.com" autocomplete="email" />
+    </div>
+    <div class="campo">
+      <label>WhatsApp (opcional)</label>
+      <input type="tel" id="reg-wsp" placeholder="+54 9 236 XXX-XXXX" autocomplete="tel" />
+    </div>
+    <button class="btn-primary" onclick="irAMenu()">INGRESAR AL MENÚ →</button>
+    <p class="reg-error" id="reg-error">Por favor completá nombre, apellido y email.</p>
+  </div>
+</div>
+
+<!-- PÁGINA 2: MENÚ -->
+<div class="page" id="page-menu">
+  <div class="menu-hero">
+    <p class="saludo-hero" id="saludo-hero">Bienvenida ✦</p>
+    <h1 class="menu-titulo">Nuestro menú</h1>
+    <p class="menu-subtitulo">Seleccioná tus favoritas y armá tu pedido</p>
+  </div>
+  <div class="categoria-tabs">
+    <button class="tab active" onclick="filtrarCategoria('todas', this)">Todas</button>
+    <button class="tab" onclick="filtrarCategoria('focaccias', this)">Focaccias</button>
+    <button class="tab" onclick="filtrarCategoria('dips', this)">Dips & Salsas</button>
+    <button class="tab" onclick="filtrarCategoria('combos', this)">Combos</button>
+  </div>
+  <div class="productos-grid" id="productosGrid"></div>
+  <button class="carrito-fab" id="carritoFab" onclick="irAPedido()">
+    🛒 Ver pedido
+    <span class="carrito-count" id="carritoCount">0</span>
+  </button>
+</div>
+
+<!-- PÁGINA 3: PEDIDO -->
+<div class="page" id="page-pedido">
+  <div class="pedido-container">
+    <h2 class="pedido-titulo">Tu pedido</h2>
+    <p class="pedido-sub">Completá los detalles para confirmar</p>
+
+    <div class="resumen-carrito">
+      <div class="resumen-label">Resumen</div>
+      <div id="resumenItems"></div>
+      <div class="resumen-total">
+        <span>Total</span>
+        <span class="resumen-total-precio" id="resumenTotal">$0</span>
+      </div>
+    </div>
+
+    <div class="seccion-pedido">
+      <h3>¿Cuándo lo querés?</h3>
+      <div class="campo-pedido">
+        <label>Fecha de entrega</label>
+        <input type="date" id="pedido-fecha" />
+      </div>
+      <div class="campo-pedido">
+        <label>Horario preferido</label>
+        <select id="pedido-horario">
+          <option value="">Seleccioná un horario</option>
+          <option>Mañana (9 – 12 hs)</option>
+          <option>Mediodía (12 – 15 hs)</option>
+          <option>Tarde (15 – 19 hs)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="seccion-pedido">
+      <h3>¿Cómo lo recibís?</h3>
+      <div class="opciones-grid">
+        <div class="opcion-card seleccionada" id="opc-retiro" onclick="seleccionarEntrega('retiro')">
+          <div class="opcion-icono">🏪</div>
+          <div class="opcion-nombre">Retiro en local</div>
+          <div class="opcion-desc">Sin costo adicional</div>
+        </div>
+        <div class="opcion-card" id="opc-envio" onclick="seleccionarEntrega('envio')">
+          <div class="opcion-icono">🛵</div>
+          <div class="opcion-nombre">Envío a domicilio</div>
+          <div class="opcion-desc">Costo según zona</div>
+        </div>
+      </div>
+      <div id="campo-direccion">
+        <div class="campo-pedido">
+          <label>Dirección de entrega</label>
+          <input type="text" id="pedido-direccion" placeholder="Calle, número, barrio" />
+        </div>
+      </div>
+    </div>
+
+    <div class="seccion-pedido">
+      <h3>Medio de pago</h3>
+      <div class="pagos-grid">
+        <div class="pago-card seleccionada" id="pago-efectivo" onclick="seleccionarPago('efectivo')">
+          <div class="pago-icon">💵</div>
+          <div class="pago-nombre">Efectivo</div>
+        </div>
+        <div class="pago-card" id="pago-transferencia" onclick="seleccionarPago('transferencia')">
+          <div class="pago-icon">📲</div>
+          <div class="pago-nombre">Transferencia</div>
+        </div>
+        <div class="pago-card" id="pago-mercadopago" onclick="seleccionarPago('mercadopago')">
+          <div class="pago-icon">💳</div>
+          <div class="pago-nombre">MercadoPago</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="seccion-pedido">
+      <h3>¿Algo más?</h3>
+      <div class="campo-pedido">
+        <label>Notas adicionales (opcional)</label>
+        <textarea id="pedido-notas" placeholder="Alergias, preferencias, indicaciones especiales..."></textarea>
+      </div>
+    </div>
+
+    <button class="btn-confirmar" id="btnConfirmar" onclick="confirmarPedido()">
+      CONFIRMAR PEDIDO ✦
+    </button>
+  </div>
+</div>
+
+<!-- PÁGINA 4: CONFIRMACIÓN -->
+<div class="page" id="page-confirmacion">
+  <div class="conf-card">
+    <div class="check-circle">✓</div>
+    <h2 class="conf-titulo">¡Pedido recibido!</h2>
+    <p class="conf-numero" id="conf-numero">Pedido #FC-0001</p>
+    <p class="conf-desc">
+      Te enviamos la confirmación por mail y WhatsApp.<br>
+      <strong id="conf-nombre-text"></strong>, ¡gracias por elegirnos!
+    </p>
+    <div class="conf-detalle" id="conf-detalle"></div>
+    <button class="btn-nuevo" onclick="nuevoPedido()">HACER OTRO PEDIDO</button>
+  </div>
+</div>
+
+<!-- EmailJS SDK — descomentá cuando lo configures -->
+<!-- <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script> -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CONFIGURACIÓN — reemplazá los valores TODO con los tuyos
+   ═══════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // Webhook de Make.com o n8n que guarda en Notion
+  NOTION_WEBHOOK:     'https://hook.us2.make.com/3vw6ceqoilo67dfm1bgq5e3nne9wh7u8',
+
+  // EmailJS (emailjs.com — plan gratuito)
+  EMAILJS_PUBLIC_KEY:  'TODO_TU_PUBLIC_KEY',
+  EMAILJS_SERVICE_ID:  'TODO_TU_SERVICE_ID',
+  EMAILJS_TEMPLATE_ID: 'TODO_TU_TEMPLATE_ID',
+
+  // CallMeBot (callmebot.com — WhatsApp gratuito)
+  CALLMEBOT_PHONE:    'TODO_54_9_TU_NUMERO',   // ej: 5492361234567
+  CALLMEBOT_APIKEY:   'TODO_TU_CALLMEBOT_KEY',
+};
+
+/* ═══════════════════════════════════════════════════════════
+   PRODUCTOS — editá con tus focaccias y dips reales
+   Para agregar foto: ponés la URL en "foto"
+   ═══════════════════════════════════════════════════════════ */
+const PRODUCTOS = [
+  { id:1, nombre:'Focaccia Clásica',              desc:'Romero fresco, aceite de oliva virgen y sal gruesa. La versión más pura.',            precio:1800, categoria:'focaccias', emoji:'🌿', color:'#5C7A4E', foto:'' },
+  { id:2, nombre:'Focaccia Tomates Cherry',        desc:'Tomates asados, orégano fresco y mozzarella derretida.',                             precio:2200, categoria:'focaccias', emoji:'🍅', color:'#8B5A3A', foto:'' },
+  { id:3, nombre:'Focaccia Cebolla Caramelizada',  desc:'Cebolla confitada lentamente, queso brie y nueces tostadas.',                        precio:2400, categoria:'focaccias', emoji:'🧅', color:'#B8860B', foto:'' },
+  { id:4, nombre:'Focaccia de Aceitunas',          desc:'Aceitunas negras, queso feta y tomillo. Mediterránea pura.',                         precio:2100, categoria:'focaccias', emoji:'🫒', color:'#4A6741', foto:'' },
+  { id:5, nombre:'Dip de Palta',                   desc:'Guacamole artesanal con jalapeño, cilantro y jugo de lima.',                         precio:900,  categoria:'dips',      emoji:'🥑', color:'#6B8E23', foto:'' },
+  { id:6, nombre:'Hummus Casero',                  desc:'Garbanzos propios, tahini, limón y pimentón ahumado.',                               precio:850,  categoria:'dips',      emoji:'🫘', color:'#D2691E', foto:'' },
+  { id:7, nombre:'Dip de Queso Crema',             desc:'Queso crema, hierbas frescas, ajo asado y un toque de limón.',                       precio:800,  categoria:'dips',      emoji:'🧀', color:'#C8A87A', foto:'' },
+  { id:8, nombre:'Combo Clásico',                  desc:'Focaccia Clásica + Dip a elección. El perfecto para compartir.',                     precio:2500, categoria:'combos',    emoji:'✨', color:'#3A5C3A', foto:'' },
+];
+
+/* ═══════════════════════════════════════════════════════════
+   LÓGICA — no hace falta modificar nada de aquí para abajo
+   ═══════════════════════════════════════════════════════════ */
+let carrito = {}, usuario = {}, entregaSeleccionada = 'retiro', pagoSeleccionado = 'efectivo';
+
+function irAPagina(pageId, paso) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  for (let i = 0; i < 4; i++) {
+    const d = document.getElementById('dot' + i);
+    d.className = 'step-dot' + (i < paso ? ' done' : i === paso ? ' active' : '');
+  }
+}
+
+function irAMenu() {
+  const nombre   = document.getElementById('reg-nombre').value.trim();
+  const apellido = document.getElementById('reg-apellido').value.trim();
+  const email    = document.getElementById('reg-email').value.trim();
+  if (!nombre || !apellido || !email) { document.getElementById('reg-error').style.display = 'block'; return; }
+  document.getElementById('reg-error').style.display = 'none';
+  usuario = { nombre, apellido, email, wsp: document.getElementById('reg-wsp').value.trim() };
+  document.getElementById('saludo-hero').textContent = `Hola, ${nombre} ✦`;
+  renderProductos(PRODUCTOS);
+  irAPagina('page-menu', 1);
+}
+
+function renderProductos(lista) {
+  const grid = document.getElementById('productosGrid');
+  grid.innerHTML = '';
+  lista.forEach(p => {
+    const qty = carrito[p.id] ? carrito[p.id].qty : 0;
+    const imgHTML = p.foto
+      ? `<img src="${p.foto}" alt="${p.nombre}" loading="lazy" />`
+      : `<div class="ph-emoji">${p.emoji}</div><div class="ph-text" style="color:${p.color};">foto próximamente</div>`;
+    grid.innerHTML += `
+      <div class="producto-card">
+        <div class="producto-img" style="background:color-mix(in srgb,${p.color} 12%,#F5F0E8);">
+          ${imgHTML}
+          <div class="precio-badge">$${p.precio.toLocaleString('es-AR')}</div>
+        </div>
+        <div class="producto-info">
+          <div class="producto-nombre">${p.nombre}</div>
+          <div class="producto-desc">${p.desc}</div>
+          <div class="producto-actions">
+            <div class="cantidad-control">
+              <button class="qty-btn" onclick="cambiarQty(${p.id},-1)">−</button>
+              <div class="qty-num" id="qty-${p.id}">${qty}</div>
+              <button class="qty-btn" onclick="cambiarQty(${p.id},1)">+</button>
+            </div>
+            <button class="btn-agregar${qty>0?' agregado':''}" id="btn-${p.id}" onclick="agregarAlCarrito(${p.id})">
+              ${qty>0?'✓ Agregado':'Agregar'}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  });
+}
+
+function filtrarCategoria(cat, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderProductos(cat === 'todas' ? PRODUCTOS : PRODUCTOS.filter(p => p.categoria === cat));
+}
+
+function cambiarQty(id, delta) {
+  const prod = PRODUCTOS.find(p => p.id === id);
+  if (!carrito[id]) carrito[id] = { ...prod, qty: 0 };
+  carrito[id].qty = Math.max(0, carrito[id].qty + delta);
+  if (carrito[id].qty === 0) delete carrito[id];
+  const q = carrito[id] ? carrito[id].qty : 0;
+  const qEl = document.getElementById('qty-' + id);
+  const bEl = document.getElementById('btn-' + id);
+  if (qEl) qEl.textContent = q;
+  if (bEl) { bEl.textContent = q > 0 ? '✓ Agregado' : 'Agregar'; bEl.className = 'btn-agregar' + (q > 0 ? ' agregado' : ''); }
+  actualizarCarritoFab();
+}
+
+function agregarAlCarrito(id) { cambiarQty(id, 1); }
+
+function actualizarCarritoFab() {
+  const total = Object.values(carrito).reduce((a, i) => a + i.qty, 0);
+  document.getElementById('carritoCount').textContent = total;
+  document.getElementById('carritoFab').className = 'carrito-fab' + (total > 0 ? ' show' : '');
+}
+
+function irAPedido() {
+  if (!Object.keys(carrito).length) { mostrarToast('Agregá al menos un producto 😊'); return; }
+  renderResumen();
+  const manana = new Date(); manana.setDate(manana.getDate() + 1);
+  document.getElementById('pedido-fecha').min = manana.toISOString().split('T')[0];
+  irAPagina('page-pedido', 2);
+}
+
+function renderResumen() {
+  let total = 0, html = '';
+  Object.values(carrito).forEach(i => {
+    const sub = i.precio * i.qty; total += sub;
+    html += `<div class="resumen-item"><span>${i.nombre} × ${i.qty}</span><span style="font-weight:500;">$${sub.toLocaleString('es-AR')}</span></div>`;
+  });
+  document.getElementById('resumenItems').innerHTML = html;
+  document.getElementById('resumenTotal').textContent = `$${total.toLocaleString('es-AR')}`;
+}
+
+function seleccionarEntrega(tipo) {
+  entregaSeleccionada = tipo;
+  document.getElementById('opc-retiro').className = 'opcion-card' + (tipo === 'retiro' ? ' seleccionada' : '');
+  document.getElementById('opc-envio').className  = 'opcion-card' + (tipo === 'envio'  ? ' seleccionada' : '');
+  document.getElementById('campo-direccion').style.display = tipo === 'envio' ? 'block' : 'none';
+}
+
+function seleccionarPago(tipo) {
+  pagoSeleccionado = tipo;
+  ['efectivo','transferencia','mercadopago'].forEach(p => {
+    document.getElementById('pago-'+p).className = 'pago-card' + (p === tipo ? ' seleccionada' : '');
+  });
+}
+
+async function confirmarPedido() {
+  const fecha     = document.getElementById('pedido-fecha').value;
+  const horario   = document.getElementById('pedido-horario').value;
+  const notas     = document.getElementById('pedido-notas').value.trim();
+  const direccion = document.getElementById('pedido-direccion').value.trim();
+
+  if (!fecha || !horario) { mostrarToast('Completá la fecha y el horario.'); return; }
+  if (entregaSeleccionada === 'envio' && !direccion) { mostrarToast('Ingresá tu dirección de entrega.'); return; }
+
+  const btn = document.getElementById('btnConfirmar');
+  btn.disabled = true;
+
+  const numero = 'FC-' + Date.now().toString().slice(-6);
+  const itemsTexto = Object.values(carrito).map(i => `${i.nombre} × ${i.qty} ($${(i.precio*i.qty).toLocaleString('es-AR')})`).join('\n');
+  const total = Object.values(carrito).reduce((a, i) => a + i.precio * i.qty, 0);
+
+  const data = {
+    numero, fecha, horario, notas: notas || '—',
+    entrega:   entregaSeleccionada === 'retiro' ? 'Retiro en local' : 'Envío a domicilio',
+    direccion: entregaSeleccionada === 'envio' ? direccion : '—',
+    pago:      pagoSeleccionado.charAt(0).toUpperCase() + pagoSeleccionado.slice(1),
+    items: itemsTexto,
+    total: `$${total.toLocaleString('es-AR')}`,
+    cliente: `${usuario.nombre} ${usuario.apellido}`,
+    email: usuario.email,
+    wsp: usuario.wsp || '—',
+  };
+
+  mostrarLoading(true);
+  await Promise.allSettled([guardarEnNotion(data), enviarEmail(data), enviarWhatsApp(data)]);
+  mostrarLoading(false);
+  btn.disabled = false;
+
+  document.getElementById('conf-numero').textContent      = 'Pedido #' + numero;
+  document.getElementById('conf-nombre-text').textContent = usuario.nombre;
+  document.getElementById('conf-detalle').innerHTML = `
+    <div class="conf-row"><span>Fecha</span><strong>${fecha}</strong></div>
+    <div class="conf-row"><span>Horario</span><strong>${horario}</strong></div>
+    <div class="conf-row"><span>Entrega</span><strong>${data.entrega}</strong></div>
+    ${entregaSeleccionada==='envio'?`<div class="conf-row"><span>Dirección</span><strong>${direccion}</strong></div>`:''}
+    <div class="conf-row"><span>Pago</span><strong>${data.pago}</strong></div>
+    <hr class="conf-divider"/>
+    <div class="conf-row"><span>Total</span><strong style="color:var(--verde-profundo);font-size:17px;">${data.total}</strong></div>`;
+
+  irAPagina('page-confirmacion', 3);
+}
+
+function nuevoPedido() { carrito = {}; actualizarCarritoFab(); renderProductos(PRODUCTOS); irAPagina('page-menu', 1); }
+
+/* ── INTEGRACIONES ── */
+
+async function guardarEnNotion(data) {
+  if (CONFIG.NOTION_WEBHOOK === 'TODO_URL_DE_TU_WEBHOOK_MAKE_O_N8N') { console.warn('⚠️ Notion webhook no configurado'); return; }
+  await fetch(CONFIG.NOTION_WEBHOOK, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+  console.log('✅ Guardado en Notion');
+}
+
+async function enviarEmail(data) {
+  if (CONFIG.EMAILJS_PUBLIC_KEY === 'TODO_TU_PUBLIC_KEY') { console.warn('⚠️ EmailJS no configurado'); return; }
+  if (typeof emailjs === 'undefined') { console.warn('EmailJS SDK no cargado'); return; }
+  await emailjs.send(CONFIG.EMAILJS_SERVICE_ID, CONFIG.EMAILJS_TEMPLATE_ID, data, CONFIG.EMAILJS_PUBLIC_KEY);
+  console.log('✅ Email enviado');
+}
+
+async function enviarWhatsApp(data) {
+  if (CONFIG.CALLMEBOT_PHONE === 'TODO_54_9_TU_NUMERO') { console.warn('⚠️ CallMeBot no configurado'); return; }
+  const msg = encodeURIComponent(
+    `🫓 *FOCCA CLUB — Pedido ${data.numero}*\n` +
+    `👤 ${data.cliente}\n📧 ${data.email}\n📱 ${data.wsp}\n\n` +
+    `📦 *Productos:*\n${data.items}\n\n` +
+    `💰 *Total: ${data.total}*\n` +
+    `📅 ${data.fecha} · ${data.horario}\n` +
+    `🚚 ${data.entrega}${data.entrega.includes('Envío')?` — ${data.direccion}`:''}\n` +
+    `💳 ${data.pago}\n📝 ${data.notas}`
+  );
+  await fetch(`https://api.callmebot.com/whatsapp.php?phone=${CONFIG.CALLMEBOT_PHONE}&text=${msg}&apikey=${CONFIG.CALLMEBOT_APIKEY}`);
+  console.log('✅ WhatsApp enviado');
+}
+
+function mostrarLoading(show) { document.getElementById('loadingOverlay').className = 'loading-overlay' + (show ? ' show' : ''); }
+
+function mostrarToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show';
+  setTimeout(() => { t.className = 'toast'; }, 3200);
+}
+</script>
+</body>
+</html>
